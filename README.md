@@ -12,7 +12,7 @@ Standard Zsh history is global — you get the same results no matter where you 
 - `Ctrl+R` opens fzf with directory context shown alongside each command
 - Automatic deduplication — only the most recent occurrence is kept
 - `Ctrl+D` to delete an entry inline, `Ctrl+Y` to copy
-- `Ctrl+S` to switch between all history and the current directory
+- `Ctrl+S` to switch between the current directory and all history
 - `Ctrl+J` to change to the recorded directory and insert the command
 
 ## Requirements
@@ -57,7 +57,7 @@ Set these environment variables **before** sourcing the plugin:
 |---|---|---|
 | `ZFH_HISTORY_FILE` | `~/.zsh_dir_history` | Path to the history file |
 | `ZFH_BIND_KEY` | `^R` | Key binding for the history widget |
-| `ZFH_TOGGLE_SCOPE_KEY` | `ctrl-s` | Toggle all / current directory history |
+| `ZFH_TOGGLE_SCOPE_KEY` | `ctrl-s` | Toggle current directory / all history |
 | `ZFH_CD_INSERT_KEY` | `ctrl-j` | Change directory and insert the command |
 | `ZFH_INSERT_KEY` | `enter` | Insert the command |
 | `ZFH_COPY_KEY` | `ctrl-y` | Copy the command |
@@ -80,11 +80,11 @@ export ZFH_CD_INSERT_KEY="alt-j"
 |---|---|
 | `Ctrl+Y` | Copy selected command to clipboard |
 | `Ctrl+D` | Delete selected entry from history |
-| `Ctrl+S` | Toggle all history / current directory, preserving the search query |
+| `Ctrl+S` | Toggle current directory / all history, preserving the search query |
 | `Enter` | Insert command into prompt |
 | `Ctrl+J` | Change to the recorded directory, then insert the command |
 
-The picker starts with all history. Current directory filtering uses the exact directory where the picker was opened, excluding subdirectories.
+The picker starts with the current directory's history; press `Ctrl+S` for all history. Current directory filtering uses the exact directory where the picker was opened, excluding subdirectories.
 
 The command is not executed. If changing directory fails, the prompt content is preserved.
 

@@ -57,27 +57,27 @@ zshaddhistory() {
 # --- Ctrl+R widget -----------------------------------------------------------
 fzf-dir-history-widget() {
   local selected selected_key selected_entry selected_command selected_directory
-  local history_header="$ZFH_TOGGLE_SCOPE_KEY all/current · $ZFH_CD_INSERT_KEY cd+insert · $ZFH_COPY_KEY copy · $ZFH_DELETE_KEY delete"
+  local history_header="$ZFH_TOGGLE_SCOPE_KEY current/all · $ZFH_CD_INSERT_KEY cd+insert · $ZFH_COPY_KEY copy · $ZFH_DELETE_KEY delete"
   history_header="${history_header//ctrl-/^}"
   local delete_command="ZFH_HISTORY_FILE=${(q)_cmd_dir_history} ${(q)_ZFH_DIR}/bin/fzf-hist-delete"
   local list_command="ZFH_HISTORY_FILE=${(q)_cmd_dir_history} ${(q)_ZFH_DIR}/bin/fzf-hist-list"
   local -x _ZFH_ALL_HISTORY_COMMAND="$list_command"
   local -x _ZFH_CURRENT_HISTORY_COMMAND="$list_command ${(q)PWD}"
-  selected=$(ZFH_HISTORY_FILE="$_cmd_dir_history" "$_ZFH_DIR/bin/fzf-hist-list" | \
+  selected=$(ZFH_HISTORY_FILE="$_cmd_dir_history" "$_ZFH_DIR/bin/fzf-hist-list" "$PWD" | \
     fzf --ansi --delimiter='\t' \
         --with-nth=2 \
         --nth=1 \
         --no-preview \
         --scheme=history \
         --exact \
-        --prompt 'All> ' \
+        --prompt 'Current dir> ' \
         --expect="$ZFH_INSERT_KEY,$ZFH_CD_INSERT_KEY" \
         --header "$history_header" \
         --bind "${ZFH_TOGGLE_SCOPE_KEY}:transform:
-          if [ \"\$FZF_PROMPT\" = 'All> ' ]; then
-            printf '%s\n' \"change-prompt(Current dir> )+reload(\$_ZFH_CURRENT_HISTORY_COMMAND)\"
-          else
+          if [ \"\$FZF_PROMPT\" = 'Current dir> ' ]; then
             printf '%s\n' \"change-prompt(All> )+reload(\$_ZFH_ALL_HISTORY_COMMAND)\"
+          else
+            printf '%s\n' \"change-prompt(Current dir> )+reload(\$_ZFH_CURRENT_HISTORY_COMMAND)\"
           fi
         " \
         --bind "${ZFH_COPY_KEY}:execute-silent(echo -n {1} | pbcopy)+abort" \
