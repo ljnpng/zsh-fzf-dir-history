@@ -56,7 +56,7 @@ Set these environment variables **before** sourcing the plugin:
 | Variable | Default | Description |
 |---|---|---|
 | `ZFH_HISTORY_FILE` | `~/.zsh_dir_history` | Path to the history file |
-| `ZFH_BIND_KEY` | `^R` | Key binding for the history widget |
+| `ZFH_BIND_KEY` | `^R` | Key binding for the history widget in the emacs, viins, and vicmd keymaps |
 | `ZFH_TOGGLE_SCOPE_KEY` | `ctrl-s` | Toggle current directory / all history |
 | `ZFH_CD_INSERT_KEY` | `ctrl-j` | Change directory and insert the command |
 | `ZFH_INSERT_KEY` | `enter` | Insert the command |

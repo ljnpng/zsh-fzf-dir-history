@@ -163,6 +163,24 @@ class HistoryDeletionTest(unittest.TestCase):
             time.sleep(0.1)
         self.assertEqual(self.history.read_bytes(), expected)
         self.assertEqual(compacted_size_file.read_text(), f"{len(expected)}\n")
+    def test_bind_key_opens_picker_in_emacs_and_vi_keymaps(self):
+        environment = {
+            key: value for key, value in self.environment.items()
+            if key not in ("EDITOR", "VISUAL")
+        }
+        bindings = subprocess.check_output(
+            [
+                "zsh", "-f", "-c", '''
+                source "$1/zsh-fzf-dir-history.plugin.zsh"
+                for keymap in emacs viins vicmd; do bindkey -M $keymap "^R"; done
+                ''', "test", str(ROOT),
+            ],
+            env=environment,
+        )
+        self.assertEqual(
+            bindings.decode().splitlines(), ['"^R" fzf-dir-history-widget'] * 3
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

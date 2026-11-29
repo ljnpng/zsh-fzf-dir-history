@@ -127,5 +127,6 @@ fzf-dir-history-widget() {
   zle reset-prompt
 }
 zle -N fzf-dir-history-widget
+bindkey -M emacs "$ZFH_BIND_KEY" fzf-dir-history-widget
 bindkey -M viins "$ZFH_BIND_KEY" fzf-dir-history-widget
 bindkey -M vicmd "$ZFH_BIND_KEY" fzf-dir-history-widget
