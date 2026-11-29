@@ -98,7 +98,7 @@ class HistoryDeletionTest(unittest.TestCase):
                 fzf() { cat >/dev/null; printf '%s\n' ctrl-j "$PICKER_ENTRY"; }
                 zle() { :; }
                 fzf-dir-history-widget
-                printf '%s\n' "$PWD" "$LBUFFER"
+                printf '%s\n' "$PWD" "$BUFFER"
                 ''', "test", str(ROOT),
             ],
             env=environment,
@@ -183,6 +183,29 @@ class HistoryDeletionTest(unittest.TestCase):
             bindings.decode().splitlines(), ['"^R" fzf-dir-history-widget'] * 3
         )
 
+    def test_selection_replaces_command_line_searched_from_typed_text(self):
+        self.history.write_text("/\tgit status\n")
+        entry = self.list_history().decode().rstrip("\n")
+        result = subprocess.check_output(
+            [
+                "zsh", "-f", "-c", '''
+                source "$1/zsh-fzf-dir-history.plugin.zsh"
+                fzf() {
+                  cat >/dev/null
+                  print -r -- "${@[${@[(i)--query]} + 1]}" > "$QUERY_FILE"
+                  printf '%s\n' enter "$PICKER_ENTRY"
+                }
+                zle() { :; }
+                LBUFFER="git " RBUFFER='commit -m "fix"' BUFFER='git commit -m "fix"'
+                fzf-dir-history-widget
+                printf '%s\n' "$BUFFER" "$CURSOR" "$(<$QUERY_FILE)"
+                ''', "test", str(ROOT),
+            ],
+            cwd="/",
+            env=dict(self.environment, PICKER_ENTRY=entry, QUERY_FILE=f"{self.history}.query"),
+        )
+        self.assertEqual(result.decode().splitlines(), ["git status", "10", "git "])
+
     def test_accepting_empty_list_keeps_prompt_and_directory(self):
         self.history.write_text("/elsewhere\techo other\n")
         for key in ("enter", "ctrl-j"):
@@ -232,7 +255,7 @@ class HistoryDeletionTest(unittest.TestCase):
                 fzf() { cat >/dev/null; printf '%s\n' enter "$PICKER_ENTRY"; }
                 zle() { :; }
                 fzf-dir-history-widget
-                print -rn -- "$LBUFFER"
+                print -rn -- "$BUFFER"
                 ''', "test", str(ROOT),
             ],
             env=dict(self.environment, PICKER_ENTRY=entry),

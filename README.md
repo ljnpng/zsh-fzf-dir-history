@@ -21,6 +21,8 @@ Standard Zsh history is global — you get the same results no matter where you 
 - [fzf](https://github.com/junegunn/fzf) (v0.74+)
 - awk (system default is fine)
 
+Copying (`Ctrl+Y`) uses `pbcopy` and is only supported on macOS for now ([#1](https://github.com/ljnpng/zsh-fzf-dir-history/issues/1)).
+
 ## Install
 
 ### zinit
@@ -86,7 +88,7 @@ export ZFH_CD_INSERT_KEY="alt-j"
 
 The picker starts with the current directory's history; press `Ctrl+S` for all history. Current directory filtering uses the exact directory where the picker was opened, excluding subdirectories.
 
-The command is not executed. If changing directory fails, the prompt content is preserved.
+Text typed before opening the picker becomes the initial search query. The selected command replaces the whole command line and is not executed. If changing directory fails, the prompt content is preserved.
 
 `Ctrl+D` removes an entry from the list after the history file is updated. In the current directory view it deletes the command from this directory; in the all history view it deletes the command from every directory. If the update fails, the entry remains and the header shows an error.
 Deletion uses an encoded source record so commands containing invalid UTF-8 bytes or ANSI escapes can still be removed.

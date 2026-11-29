@@ -89,6 +89,7 @@ fzf-dir-history-widget() {
         --scheme=history \
         --exact \
         --prompt 'Current dir> ' \
+        --query "$LBUFFER" \
         --expect="$ZFH_INSERT_KEY,$ZFH_CD_INSERT_KEY" \
         --header "$history_header" \
         --bind "${ZFH_TOGGLE_SCOPE_KEY}:transform:
@@ -128,7 +129,8 @@ fzf-dir-history-widget() {
     return 1
   fi
 
-  LBUFFER="$selected_command"
+  BUFFER="$selected_command"
+  CURSOR=$#BUFFER
   zle reset-prompt
 }
 zle -N fzf-dir-history-widget
