@@ -106,7 +106,8 @@ fzf-dir-history-widget() {
             printf '%s\n' 'change-header(Delete failed · $ZFH_DELETE_KEY retry)'
           fi
         )")
-  if [[ -z "$selected" ]]; then
+  # --expect prints the pressed key even when no entry is selected.
+  if [[ "$selected" != *$'\n'* ]]; then
     zle reset-prompt
     return
   fi

@@ -181,6 +181,26 @@ class HistoryDeletionTest(unittest.TestCase):
             bindings.decode().splitlines(), ['"^R" fzf-dir-history-widget'] * 3
         )
 
+    def test_accepting_empty_list_keeps_prompt_and_directory(self):
+        self.history.write_text("/elsewhere\techo other\n")
+        for key in ("enter", "ctrl-j"):
+            with self.subTest(key=key):
+                result = subprocess.run(
+                    [
+                        "zsh", "-f", "-c", '''
+                        source "$1/zsh-fzf-dir-history.plugin.zsh"
+                        fzf() { cat >/dev/null; printf '%s\n' "$PICKER_KEY"; return 1; }
+                        zle() { :; }
+                        LBUFFER="draft"
+                        fzf-dir-history-widget
+                        printf '%s\n' "$PWD" "$LBUFFER"
+                        ''', "test", str(ROOT),
+                    ],
+                    cwd="/", env=dict(self.environment, PICKER_KEY=key),
+                    capture_output=True,
+                )
+                self.assertEqual(result.stdout.decode().splitlines(), ["/", "draft"])
+
 
 if __name__ == "__main__":
     unittest.main()
