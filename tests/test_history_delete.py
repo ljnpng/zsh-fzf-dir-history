@@ -5,6 +5,7 @@ import select
 import shlex
 import subprocess
 import tempfile
+import time
 import unittest
 
 
@@ -102,6 +103,66 @@ class HistoryDeletionTest(unittest.TestCase):
         )
         self.assertEqual(result.decode().splitlines(), [directory, "echo selected"])
 
+    def test_listing_keeps_latest_per_command_or_per_directory(self):
+        self.history.write_bytes(
+            b"/repo/a\tnpm run dev\n"
+            b"/repo/b\tnpm run dev\n"
+            b"/repo/a\tnpm run dev\n"
+            b"/repo/b\tgit status\n"
+        )
+
+        def listed(*directory):
+            output = subprocess.check_output(
+                [ROOT / "bin/fzf-hist-list", *directory], env=self.environment
+            )
+            return [line.split(b"\t")[::2][:2] for line in output.splitlines()]
+
+        self.assertEqual(
+            listed(), [[b"git status", b"/repo/b"], [b"npm run dev", b"/repo/a"]]
+        )
+        self.assertEqual(listed("/repo/b"), [[b"git status", b"/repo/b"],
+                                             [b"npm run dev", b"/repo/b"]])
+
+    def test_deleting_in_all_view_removes_command_from_every_directory(self):
+        self.history.write_bytes(
+            b"/repo/a\tnpm run dev\n/repo/b\tnpm run dev\n/repo/b\tgit status\n"
+        )
+        subprocess.run(
+            [ROOT / "bin/fzf-hist-delete", "/repo/b", "npm run dev"],
+            env=dict(self.environment, ZFH_DELETE_ALL_DIRECTORIES="1"),
+            check=True,
+        )
+        self.assertEqual(self.history.read_bytes(), b"/repo/b\tgit status\n")
+
+    def test_startup_compacts_history_once_it_has_doubled(self):
+        compacted_size_file = Path(f"{self.history}.compacted-size")
+        initial = b"/repo/a\tmake test\n"
+        self.history.write_bytes(initial)
+
+        def start_shell(*commands):
+            script = 'source "$1/zsh-fzf-dir-history.plugin.zsh"; shift'
+            script += '; for command; do zshaddhistory "$command"; done'
+            result = subprocess.run(
+                ["zsh", "-f", "-c", script, "test", str(ROOT), *commands],
+                cwd="/", env=self.environment, check=True, capture_output=True,
+            )
+            self.assertEqual((result.stdout, result.stderr), (b"", b""))
+
+        start_shell("make test", "git status", "make test")
+        self.assertEqual(compacted_size_file.read_text(), f"{len(initial)}\n")
+        self.assertEqual(
+            self.history.read_bytes(),
+            initial + b"/\tmake test\n/\tgit status\n/\tmake test\n",
+        )
+
+        start_shell()
+        expected = initial + b"/\tgit status\n/\tmake test\n"
+        for _ in range(50):
+            if self.history.read_bytes() == expected:
+                break
+            time.sleep(0.1)
+        self.assertEqual(self.history.read_bytes(), expected)
+        self.assertEqual(compacted_size_file.read_text(), f"{len(expected)}\n")
 
 if __name__ == "__main__":
     unittest.main()

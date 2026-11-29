@@ -1,0 +1,26 @@
+#!/bin/bash
+# Keep only the latest record of each directory+command, preserving order.
+hist="${ZFH_HISTORY_FILE:-$HOME/.zsh_dir_history}"
+[ -f "$hist" ] || exit 0
+
+compacted="$(mktemp "$hist.XXXXXX")" || exit 1
+trap 'rm -f "$compacted"' EXIT
+
+original_size=$(( $(wc -c < "$hist") ))
+head -c "$original_size" "$hist" | LC_ALL=C awk -F'\t' '
+{
+  command = substr($0, length($1) + 2)
+  gsub(/[[:space:]]+$/, "", command)
+  record_keys[NR] = $1 "\t" command
+  records[NR] = $0
+  latest_record[record_keys[NR]] = NR
+}
+END {
+  for (record = 1; record <= NR; record++)
+    if (latest_record[record_keys[record]] == record) print records[record]
+}' > "$compacted" || exit 1
+
+# Commands appended while compacting would otherwise be lost by the rename.
+tail -c +"$(( original_size + 1 ))" "$hist" >> "$compacted" || exit 1
+mv "$compacted" "$hist" || exit 1
+echo $(( $(wc -c < "$hist") )) > "$hist.compacted-size"

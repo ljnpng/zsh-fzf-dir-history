@@ -1,6 +1,8 @@
 #!/bin/bash
 # Generate deduplicated history entries for fzf
 # Fields: search command, display, directory, hex-encoded source record
+# Keeps the latest record per command; with a directory filter that means per
+# directory and command.
 hist="${ZFH_HISTORY_FILE:-$HOME/.zsh_dir_history}"
 export _ZFH_FILTER_DIR="${1-}"
 reverse() { if command -v tac >/dev/null; then tac; else tail -r; fi; }
@@ -17,7 +19,7 @@ function encode_record(record, encoded, position) {
 {
   source_record = $0
   gsub(/[[:space:]]+$/, "", $2)
-} (ENVIRON["_ZFH_FILTER_DIR"] == "" || $1 == ENVIRON["_ZFH_FILTER_DIR"]) && !seen[$1"\t"$2]++ {
+} (ENVIRON["_ZFH_FILTER_DIR"] == "" || $1 == ENVIRON["_ZFH_FILTER_DIR"]) && !seen[$2]++ {
   n = split($1, a, "/")
   dir = (n > 1 ? a[n-1] "/" a[n] : a[n])
   printf "%s\t%s  \033[90m%s\033[0m\t%s\t%s\n", $2, $2, dir, $1, encode_record(source_record)

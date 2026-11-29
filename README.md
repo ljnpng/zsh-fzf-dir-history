@@ -10,7 +10,7 @@ Standard Zsh history is global — you get the same results no matter where you 
 
 - Every command is saved with its working directory
 - `Ctrl+R` opens fzf with directory context shown alongside each command
-- Automatic deduplication — only the most recent occurrence is kept
+- Automatic deduplication — only the most recent occurrence is shown
 - `Ctrl+D` to delete an entry inline, `Ctrl+Y` to copy
 - `Ctrl+S` to switch between the current directory and all history
 - `Ctrl+J` to change to the recorded directory and insert the command
@@ -88,17 +88,19 @@ The picker starts with the current directory's history; press `Ctrl+S` for all h
 
 The command is not executed. If changing directory fails, the prompt content is preserved.
 
-`Ctrl+D` removes an entry from the list after the history file is updated. If the update fails, the entry remains and the header shows an error.
+`Ctrl+D` removes an entry from the list after the history file is updated. In the current directory view it deletes the command from this directory; in the all history view it deletes the command from every directory. If the update fails, the entry remains and the header shows an error.
 Deletion uses an encoded source record so commands containing invalid UTF-8 bytes or ANSI escapes can still be removed.
 
 ## How it works
 
-1. `zshaddhistory` hook captures every command with `$PWD`, saved to a TSV file
+1. `zshaddhistory` hook appends every command with `$PWD` to a TSV file
 2. On `Ctrl+R`, `fzf-hist-list` reads the file in reverse, deduplicates, and formats entries
 3. fzf displays commands with abbreviated directory paths in gray
 4. Selected command is inserted into the current prompt
 
-Commands are deduplicated globally by command text. When a command is used in several directories, only its most recent directory is retained. Shared commands are treated as global; the directory is secondary context. Current directory filtering therefore shows commands whose retained directory matches the current directory.
+Each command is retained once per directory. The current directory view shows the latest run of each command in that directory; the all history view shows each command once, with the directory of its latest run.
+
+The history file is append-only. When a shell starts and the file has grown to more than twice its size after the last compaction, `fzf-hist-compact` runs in the background and keeps only the latest record of each directory and command. The size after compaction is stored in `$ZFH_HISTORY_FILE.compacted-size`.
 
 ## License
 

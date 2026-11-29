@@ -1,5 +1,6 @@
 #!/bin/bash
-# Delete a specific dir+cmd entry from history
+# Delete a specific dir+cmd entry from history.
+# ZFH_DELETE_ALL_DIRECTORIES=1 deletes the command from every directory.
 dir="$1"
 cmd="$2"
 hist="${ZFH_HISTORY_FILE:-$HOME/.zsh_dir_history}"
@@ -18,7 +19,7 @@ if LC_ALL=C awk -F'\t' '
     }
     gsub(/[[:space:]]+$/, "", c)
   }
-  d==$1 {
+  ENVIRON["ZFH_DELETE_ALL_DIRECTORIES"] == "1" || d==$1 {
     f2=$2; gsub(/[[:space:]]+$/,"",f2)
     if (c==f2) { deleted = 1; next }
   }
