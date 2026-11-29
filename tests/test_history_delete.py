@@ -143,7 +143,7 @@ class HistoryDeletionTest(unittest.TestCase):
 
         def start_shell(*commands):
             script = 'source "$1/zsh-fzf-dir-history.plugin.zsh"; shift'
-            script += '; for command; do zshaddhistory "$command"; done'
+            script += '; for command; do _zfh_record_command "$command"; done'
             result = subprocess.run(
                 ["zsh", "-f", "-c", script, "test", str(ROOT), *commands],
                 cwd="/", env=self.environment, check=True, capture_output=True,
@@ -165,6 +165,21 @@ class HistoryDeletionTest(unittest.TestCase):
             time.sleep(0.1)
         self.assertEqual(self.history.read_bytes(), expected)
         self.assertEqual(compacted_size_file.read_text(), f"{len(expected)}\n")
+    def test_recording_hook_coexists_with_existing_zshaddhistory(self):
+        hooks = subprocess.check_output(
+            [
+                "zsh", "-f", "-c", '''
+                zshaddhistory() { print -r -- "$1" >> "$2.user" }
+                source "$1/zsh-fzf-dir-history.plugin.zsh"
+                source "$1/zsh-fzf-dir-history.plugin.zsh"
+                print -r -- "${functions[zshaddhistory]}" $zshaddhistory_functions
+                ''', "test", str(ROOT),
+            ],
+            env=self.environment,
+        )
+        self.assertEqual(hooks.decode().split()[-1:], ["_zfh_record_command"])
+        self.assertIn("$2.user", hooks.decode())
+
     def test_bind_key_opens_picker_in_emacs_and_vi_keymaps(self):
         environment = {
             key: value for key, value in self.environment.items()
@@ -236,7 +251,7 @@ class HistoryDeletionTest(unittest.TestCase):
                 self.history.unlink(missing_ok=True)
                 subprocess.run(
                     ["zsh", "-f", "-c",
-                     'source "$1/zsh-fzf-dir-history.plugin.zsh"; zshaddhistory "$2"',
+                     'source "$1/zsh-fzf-dir-history.plugin.zsh"; _zfh_record_command "$2"',
                      "test", str(ROOT), command + "\n"],
                     cwd="/", env=self.environment, check=True,
                 )

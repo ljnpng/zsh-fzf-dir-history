@@ -39,7 +39,7 @@ fi
 # --- History hook ------------------------------------------------------------
 _cmd_dir_history="$ZFH_HISTORY_FILE"
 
-zshaddhistory() {
+_zfh_record_command() {
   # Newlines and tabs are stored as \x1e and \x1f to keep one record per line.
   local cmd="${1%%$'\n'}"
   cmd=${cmd//$'\n'/$'\x1e'}
@@ -48,6 +48,8 @@ zshaddhistory() {
   printf '%s\t%s\n' "$PWD" "$cmd" >> "$_cmd_dir_history"
   return 0
 }
+autoload -Uz add-zsh-hook
+add-zsh-hook zshaddhistory _zfh_record_command
 
 # --- Compaction --------------------------------------------------------------
 # History is append-only; compact in the background once the file has doubled
@@ -77,6 +79,7 @@ fzf-dir-history-widget() {
   local selected selected_key selected_entry selected_command selected_directory
   local history_header="$ZFH_TOGGLE_SCOPE_KEY current/all · $ZFH_CD_INSERT_KEY cd+insert · $ZFH_COPY_KEY copy · $ZFH_DELETE_KEY delete"
   history_header="${history_header//ctrl-/^}"
+  local delete_key_label="${ZFH_DELETE_KEY//ctrl-/^}"
   local delete_command="ZFH_HISTORY_FILE=${(q)_cmd_dir_history} ${(q)_ZFH_DIR}/bin/fzf-hist-delete"
   local list_command="ZFH_HISTORY_FILE=${(q)_cmd_dir_history} ${(q)_ZFH_DIR}/bin/fzf-hist-list"
   local -x _ZFH_ALL_HISTORY_COMMAND="$list_command"
@@ -106,7 +109,7 @@ fzf-dir-history-widget() {
           if $delete_command {3} {1} {4}; then
             printf '%s\n' 'exclude+change-header($history_header)'
           else
-            printf '%s\n' 'change-header(Delete failed · $ZFH_DELETE_KEY retry)'
+            printf '%s\n' 'change-header(Delete failed · $delete_key_label retry)'
           fi
         )")
   # --expect prints the pressed key even when no entry is selected.
