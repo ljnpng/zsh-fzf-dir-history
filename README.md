@@ -100,6 +100,8 @@ Deletion uses an encoded source record so commands containing invalid UTF-8 byte
 
 Each command is retained once per directory. The current directory view shows the latest run of each command in that directory; the all history view shows each command once, with the directory of its latest run.
 
+Newlines and tabs in a command are stored as `\x1e` and `\x1f`, so each record stays on one line. The picker shows them as `↵` and `⇥`, and inserting or copying restores the original command.
+
 The history file is append-only. When a shell starts and the file has grown to more than twice its size after the last compaction, `fzf-hist-compact` runs in the background and keeps only the latest record of each directory and command. The size after compaction is stored in `$ZFH_HISTORY_FILE.compacted-size`.
 
 ## License

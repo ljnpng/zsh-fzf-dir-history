@@ -1,6 +1,8 @@
 #!/bin/bash
 # Generate deduplicated history entries for fzf
 # Fields: search command, display, directory, hex-encoded source record
+# The command is everything after the first tab; newlines and tabs in it are
+# encoded as \x1e and \x1f (legacy records may still contain raw tabs).
 # Keeps the latest record per command; with a directory filter that means per
 # directory and command.
 hist="${ZFH_HISTORY_FILE:-$HOME/.zsh_dir_history}"
@@ -18,9 +20,14 @@ function encode_record(record, encoded, position) {
 }
 {
   source_record = $0
-  gsub(/[[:space:]]+$/, "", $2)
-} (ENVIRON["_ZFH_FILTER_DIR"] == "" || $1 == ENVIRON["_ZFH_FILTER_DIR"]) && !seen[$2]++ {
+  command = substr($0, length($1) + 2)
+  gsub(/[[:space:]]+$/, "", command)
+  gsub("\t", "\037", command)
+} (ENVIRON["_ZFH_FILTER_DIR"] == "" || $1 == ENVIRON["_ZFH_FILTER_DIR"]) && !seen[command]++ {
+  display = command
+  gsub("\036", " ↵ ", display)
+  gsub("\037", "⇥", display)
   n = split($1, a, "/")
   dir = (n > 1 ? a[n-1] "/" a[n] : a[n])
-  printf "%s\t%s  \033[90m%s\033[0m\t%s\t%s\n", $2, $2, dir, $1, encode_record(source_record)
+  printf "%s\t%s  \033[90m%s\033[0m\t%s\t%s\n", command, display, dir, $1, encode_record(source_record)
 }'

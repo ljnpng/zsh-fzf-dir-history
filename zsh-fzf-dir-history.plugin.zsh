@@ -40,8 +40,10 @@ fi
 _cmd_dir_history="$ZFH_HISTORY_FILE"
 
 zshaddhistory() {
+  # Newlines and tabs are stored as \x1e and \x1f to keep one record per line.
   local cmd="${1%%$'\n'}"
-  cmd="${cmd//$'\n'/ }"
+  cmd=${cmd//$'\n'/$'\x1e'}
+  cmd=${cmd//$'\t'/$'\x1f'}
   [[ -z "$cmd" || "$cmd" == " "* ]] && return 0
   printf '%s\t%s\n' "$PWD" "$cmd" >> "$_cmd_dir_history"
   return 0
@@ -96,7 +98,7 @@ fzf-dir-history-widget() {
             printf '%s\n' \"change-prompt(Current dir> )+reload(\$_ZFH_CURRENT_HISTORY_COMMAND)\"
           fi
         " \
-        --bind "${ZFH_COPY_KEY}:execute-silent(echo -n {1} | pbcopy)+abort" \
+        --bind "${ZFH_COPY_KEY}:execute-silent(printf '%s' {1} | tr '\036\037' '\n\t' | pbcopy)+abort" \
         --bind "${ZFH_DELETE_KEY}:wait+transform(
           [ \"\$FZF_MATCH_COUNT\" -gt 0 ] || exit 0
           [ \"\$FZF_PROMPT\" = 'All> ' ] && export ZFH_DELETE_ALL_DIRECTORIES=1
@@ -115,6 +117,8 @@ fzf-dir-history-widget() {
   selected_key=${selected%%$'\n'*}
   selected_entry=${selected#*$'\n'}
   selected_command=${selected_entry%%$'\t'*}
+  selected_command=${selected_command//$'\x1e'/$'\n'}
+  selected_command=${selected_command//$'\x1f'/$'\t'}
   selected_entry=${selected_entry%$'\t'*}
   selected_directory=${selected_entry##*$'\t'}
 

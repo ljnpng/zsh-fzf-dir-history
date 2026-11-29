@@ -62,6 +62,8 @@ class HistoryDeletionTest(unittest.TestCase):
             "echo 中文".encode(),
             b"echo broken \x80\xaf",
             b"echo \x1b[31mcolored\x1b[0m",
+            b"git checkout \tlegacy-tab",
+            b"for i in 1 2\x1edo echo $i\x1edone",
         ]
         survivor = b"/other/repo\techo keep\n"
         for command in commands:
@@ -200,6 +202,42 @@ class HistoryDeletionTest(unittest.TestCase):
                     capture_output=True,
                 )
                 self.assertEqual(result.stdout.decode().splitlines(), ["/", "draft"])
+
+    def test_multiline_and_tab_commands_are_restored_on_insert(self):
+        commands = {
+            "multi-line": "for i in 1 2\ndo\n  echo $i\ndone",
+            "tab": "printf 'a\tb'",
+        }
+        for name, command in commands.items():
+            with self.subTest(name):
+                self.history.unlink(missing_ok=True)
+                subprocess.run(
+                    ["zsh", "-f", "-c",
+                     'source "$1/zsh-fzf-dir-history.plugin.zsh"; zshaddhistory "$2"',
+                     "test", str(ROOT), command + "\n"],
+                    cwd="/", env=self.environment, check=True,
+                )
+                self.assertEqual(len(self.history.read_bytes().splitlines()), 1)
+                self.assertEqual(self.inserted_command(), command)
+
+        self.history.write_bytes(b"/\tgit checkout \tlegacy-tab\n")
+        self.assertEqual(self.inserted_command(), "git checkout \tlegacy-tab")
+
+    def inserted_command(self):
+        entry = self.list_history().decode().rstrip("\n")
+        result = subprocess.check_output(
+            [
+                "zsh", "-f", "-c", '''
+                source "$1/zsh-fzf-dir-history.plugin.zsh"
+                fzf() { cat >/dev/null; printf '%s\n' enter "$PICKER_ENTRY"; }
+                zle() { :; }
+                fzf-dir-history-widget
+                print -rn -- "$LBUFFER"
+                ''', "test", str(ROOT),
+            ],
+            env=dict(self.environment, PICKER_ENTRY=entry),
+        )
+        return result.decode()
 
 
 if __name__ == "__main__":
