@@ -1,6 +1,8 @@
 #!/bin/bash
 # Generate deduplicated history entries for fzf
 # Fields: search command, display, directory, hex-encoded source record
+# The source record is only encoded when it contains bytes outside printable
+# ASCII; fzf can pass plain records through unchanged for deletion.
 # The command is everything after the first tab; newlines and tabs in it are
 # encoded as \x1e and \x1f (legacy records may still contain raw tabs).
 # Keeps the latest record per command; with a directory filter that means per
@@ -27,7 +29,10 @@ function encode_record(record, encoded, position) {
   display = command
   gsub("\036", " ↵ ", display)
   gsub("\037", "⇥", display)
-  n = split($1, a, "/")
-  dir = (n > 1 ? a[n-1] "/" a[n] : a[n])
-  printf "%s\t%s  \033[90m%s\033[0m\t%s\t%s\n", command, display, dir, $1, encode_record(source_record)
+  if (ENVIRON["_ZFH_FILTER_DIR"] == "") {
+    n = split($1, a, "/")
+    display = display "  \033[90m" (n > 1 ? a[n-1] "/" a[n] : a[n]) "\033[0m"
+  }
+  encoded_record = (source_record ~ /[^\t -~]/ ? encode_record(source_record) : "")
+  printf "%s\t%s\t%s\t%s\n", command, display, $1, encoded_record
 }'

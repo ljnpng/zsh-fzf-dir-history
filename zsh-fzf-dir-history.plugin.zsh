@@ -77,37 +77,54 @@ _zfh_compact_history_if_grown
 # --- Ctrl+R widget -----------------------------------------------------------
 fzf-dir-history-widget() {
   local selected selected_key selected_entry selected_command selected_directory
-  local history_header="$ZFH_TOGGLE_SCOPE_KEY current/all · $ZFH_CD_INSERT_KEY cd+insert · $ZFH_COPY_KEY copy · $ZFH_DELETE_KEY delete"
-  history_header="${history_header//ctrl-/^}"
+  local current_view_prompt='Current dir> ' all_view_prompt='All> '
+  local current_view_header="$ZFH_TOGGLE_SCOPE_KEY all · $ZFH_COPY_KEY copy · $ZFH_DELETE_KEY delete"
+  local all_view_header="$ZFH_TOGGLE_SCOPE_KEY current · $ZFH_CD_INSERT_KEY cd+insert · $ZFH_COPY_KEY copy · $ZFH_DELETE_KEY delete all"
+  current_view_header="${current_view_header//ctrl-/^}"
+  all_view_header="${all_view_header//ctrl-/^}"
   local delete_key_label="${ZFH_DELETE_KEY//ctrl-/^}"
   local delete_command="ZFH_HISTORY_FILE=${(q)_cmd_dir_history} ${(q)_ZFH_DIR}/bin/fzf-hist-delete"
+  local copy_command="${(q)_ZFH_DIR}/bin/fzf-hist-copy"
   local list_command="ZFH_HISTORY_FILE=${(q)_cmd_dir_history} ${(q)_ZFH_DIR}/bin/fzf-hist-list"
   local -x _ZFH_ALL_HISTORY_COMMAND="$list_command"
   local -x _ZFH_CURRENT_HISTORY_COMMAND="$list_command ${(q)PWD}"
-  selected=$(ZFH_HISTORY_FILE="$_cmd_dir_history" "$_ZFH_DIR/bin/fzf-hist-list" "$PWD" | \
+
+  local initial_prompt="$current_view_prompt" initial_header="$current_view_header" initial_entries
+  initial_entries=$(ZFH_HISTORY_FILE="$_cmd_dir_history" "$_ZFH_DIR/bin/fzf-hist-list" "$PWD")
+  if [[ -z "$initial_entries" ]]; then
+    initial_entries=$(ZFH_HISTORY_FILE="$_cmd_dir_history" "$_ZFH_DIR/bin/fzf-hist-list")
+    initial_prompt="$all_view_prompt"
+    initial_header="No history in this directory · $all_view_header"
+  fi
+
+  selected=$({ [[ -n "$initial_entries" ]] && print -r -- "$initial_entries" } | \
     fzf --ansi --delimiter='\t' \
         --with-nth=2 \
         --nth=1 \
         --no-preview \
         --scheme=history \
         --exact \
-        --prompt 'Current dir> ' \
+        --prompt "$initial_prompt" \
         --query "$LBUFFER" \
         --expect="$ZFH_INSERT_KEY,$ZFH_CD_INSERT_KEY" \
-        --header "$history_header" \
+        --header "$initial_header" \
         --bind "${ZFH_TOGGLE_SCOPE_KEY}:transform:
-          if [ \"\$FZF_PROMPT\" = 'Current dir> ' ]; then
-            printf '%s\n' \"change-prompt(All> )+reload(\$_ZFH_ALL_HISTORY_COMMAND)\"
+          if [ \"\$FZF_PROMPT\" = '$all_view_prompt' ]; then
+            printf '%s\n' \"change-prompt($current_view_prompt)+change-header($current_view_header)+reload(\$_ZFH_CURRENT_HISTORY_COMMAND)\"
           else
-            printf '%s\n' \"change-prompt(Current dir> )+reload(\$_ZFH_CURRENT_HISTORY_COMMAND)\"
+            printf '%s\n' \"change-prompt($all_view_prompt)+change-header($all_view_header)+reload(\$_ZFH_ALL_HISTORY_COMMAND)\"
           fi
         " \
-        --bind "${ZFH_COPY_KEY}:execute-silent(printf '%s' {1} | tr '\036\037' '\n\t' | pbcopy)+abort" \
+        --bind "${ZFH_COPY_KEY}:execute-silent($copy_command {1})+abort" \
         --bind "${ZFH_DELETE_KEY}:wait+transform(
           [ \"\$FZF_MATCH_COUNT\" -gt 0 ] || exit 0
-          [ \"\$FZF_PROMPT\" = 'All> ' ] && export ZFH_DELETE_ALL_DIRECTORIES=1
+          view_header='$current_view_header'
+          if [ \"\$FZF_PROMPT\" = '$all_view_prompt' ]; then
+            export ZFH_DELETE_ALL_DIRECTORIES=1
+            view_header='$all_view_header'
+          fi
           if $delete_command {3} {1} {4}; then
-            printf '%s\n' 'exclude+change-header($history_header)'
+            printf '%s\n' \"exclude+change-header(\$view_header)\"
           else
             printf '%s\n' 'change-header(Delete failed · $delete_key_label retry)'
           fi
@@ -126,10 +143,18 @@ fzf-dir-history-widget() {
   selected_entry=${selected_entry%$'\t'*}
   selected_directory=${selected_entry##*$'\t'}
 
-  if [[ "$selected_key" == "$ZFH_CD_INSERT_KEY" ]] && ! builtin cd -- "$selected_directory"; then
-    zle -M "Cannot change directory: $selected_directory"
-    zle reset-prompt
-    return 1
+  if [[ "$selected_key" == "$ZFH_CD_INSERT_KEY" ]]; then
+    if ! builtin cd -- "$selected_directory"; then
+      zle -M "Cannot change directory: $selected_directory"
+      zle reset-prompt
+      return 1
+    fi
+
+    # reset-prompt alone keeps prompt segments, such as the git branch, from the old directory.
+    local precmd_hook
+    for precmd_hook in precmd $precmd_functions; do
+      (( $+functions[$precmd_hook] )) && "$precmd_hook"
+    done
   fi
 
   BUFFER="$selected_command"

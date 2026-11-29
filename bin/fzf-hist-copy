@@ -1,0 +1,4 @@
+#!/bin/bash
+# Copy a history command to the clipboard with OSC 52, which reaches the local
+# terminal both on this machine and over SSH (tmux needs set-clipboard on).
+printf '\033]52;c;%s\a' "$(printf '%s' "$1" | tr '\036\037' '\n\t' | base64 | tr -d '\n')" > /dev/tty

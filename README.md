@@ -21,7 +21,7 @@ Standard Zsh history is global — you get the same results no matter where you 
 - [fzf](https://github.com/junegunn/fzf) (v0.74+)
 - awk (system default is fine)
 
-Copying (`Ctrl+Y`) uses `pbcopy` and is only supported on macOS for now ([#1](https://github.com/ljnpng/zsh-fzf-dir-history/issues/1)).
+Copying (`Ctrl+Y`) uses the OSC 52 terminal escape sequence, so it works locally and over SSH in terminals that support it. Inside tmux, enable `set -g set-clipboard on`.
 
 ## Install
 
@@ -86,7 +86,7 @@ export ZFH_CD_INSERT_KEY="alt-j"
 | `Enter` | Insert command into prompt |
 | `Ctrl+J` | Change to the recorded directory, then insert the command |
 
-The picker starts with the current directory's history; press `Ctrl+S` for all history. Current directory filtering uses the exact directory where the picker was opened, excluding subdirectories.
+The picker starts with the current directory's history, or with all history when the current directory has none; press `Ctrl+S` to switch. Current directory filtering uses the exact directory where the picker was opened, excluding subdirectories. Directory labels appear only in the all history view, where they are also searchable.
 
 Text typed before opening the picker becomes the initial search query. The selected command replaces the whole command line and is not executed. If changing directory fails, the prompt content is preserved.
 
@@ -97,7 +97,7 @@ Deletion uses an encoded source record so commands containing invalid UTF-8 byte
 
 1. `zshaddhistory` hook appends every command with `$PWD` to a TSV file
 2. On `Ctrl+R`, `fzf-hist-list` reads the file in reverse, deduplicates, and formats entries
-3. fzf displays commands with abbreviated directory paths in gray
+3. fzf displays commands, with abbreviated directory paths in gray in the all history view
 4. Selected command is inserted into the current prompt
 
 Each command is retained once per directory. The current directory view shows the latest run of each command in that directory; the all history view shows each command once, with the directory of its latest run.
